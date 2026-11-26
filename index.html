@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seraphin Ophanim - Weirdcore Steganography</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050114;
+      font-family: 'Inter', sans-serif;
+    }
+
+    #shader-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Central Obsidian Monolith Altar unlocked on ritual completion */
+    #monolith-altar {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.86);
+      width: min(56vw, 56vh, 280px);
+      height: min(56vw, 56vh, 280px);
+      z-index: 3;
+      border-radius: 22px;
+      padding: 18px;
+      background: radial-gradient(circle at center, #080220 65%, #040012 100%);
+      box-shadow:
+        0 0 60px rgba(255, 0, 170, 0.35),
+        0 0 120px rgba(0, 255, 242, 0.2),
+        inset 0 0 28px rgba(120, 40, 255, 0.35);
+      border: 1.5px solid rgba(255, 215, 110, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.45s ease;
+    }
+
+    #monolith-altar.spawned {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    @keyframes sigilReject {
+      0%, 100% { transform: translateX(0); filter: hue-rotate(0deg); }
+      20% { transform: translateX(-10px); filter: hue-rotate(90deg) saturate(2); }
+      40% { transform: translateX(10px); filter: hue-rotate(-90deg) saturate(2); }
+      60% { transform: translateX(-6px); }
+      80% { transform: translateX(6px); }
+    }
+
+    .sequence-reset-shake {
+      animation: sigilReject 0.38s ease-in-out;
+    }
+
+    /* Every clickable block & relic can glide in continuous motion */
+    .roaming-block {
+      position: fixed;
+      z-index: 20;
+      will-change: transform;
+    }
+
+    .relic-node {
+      cursor: pointer;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), filter 0.28s ease;
+    }
+
+    .relic-node:hover {
+      transform: scale(1.07);
+      filter: brightness(1.18);
+    }
+
+    .relic-node:active {
+      transform: scale(0.95);
+    }
+
+    @keyframes haloSpinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes haloSpinReverse {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    .spin-slow {
+      transform-origin: center;
+      animation: haloSpinSlow 24s linear infinite;
+    }
+
+    .spin-reverse {
+      transform-origin: center;
+      animation: haloSpinReverse 16s linear infinite;
+    }
+
+    body.solar-invert {
+      filter: invert(1) hue-rotate(180deg) saturate(1.85);
+    }
+
+    /* Kinetic Weirdcore / Nerd Geometric Shapes in Continuous Motion */
+    #kinetic-shapes-layer {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 2;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    #kinetic-shapes-layer.behind-qr {
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    #kinetic-shapes-layer.behind-qr .weird-shape {
+      pointer-events: none;
+    }
+
+    .weird-shape {
+      position: absolute;
+      pointer-events: auto;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      will-change: transform;
+      transition: filter 0.16s ease;
+    }
+
+    .weird-shape:hover {
+      filter: brightness(1.35) contrast(1.25);
+    }
+
+    .weird-shape:active {
+      filter: invert(1) hue-rotate(120deg);
+    }
+
+    .weird-shape.shape-ping {
+      filter: drop-shadow(0 0 18px #00fff2) drop-shadow(0 0 28px #ff00dd) brightness(1.5);
+    }
+
+    @keyframes nerdSpinCW {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes nerdSpinCCW {
+      from { transform: rotate(360deg); }
+      to { transform: rotate(0deg); }
+    }
+
+    .nerd-spin-cw {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nerdSpinCW var(--spin-dur, 7s) linear infinite;
+    }
+
+    .nerd-spin-ccw {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: nerdSpinCCW var(--spin-dur, 9s) linear infinite;
+    }
+  </style>
+</head>
+<body>
+  <!-- 1. Fullscreen GLSL Weirdcore / Seraphic Shader Canvas -->
+  <canvas id="shader-canvas"></canvas>
+
+  <!-- 1b. Kinetic Moving Weirdcore / Nerd Geometric Shapes Layer -->
+  <div id="kinetic-shapes-layer" aria-hidden="true"></div>
+
+  <!-- 2. Central Monolith Altar (Hidden until Moon -> Triangle-in-Circle -> Star sequence completes) -->
+  <div id="monolith-altar" aria-hidden="true">
+    <svg class="w-3/4 h-3/4 spin-slow" viewBox="0 0 120 120" fill="none">
+      <circle cx="60" cy="60" r="50" stroke="#00fff2" stroke-width="2" stroke-dasharray="8 6"/>
+      <polygon points="60,16 98,82 22,82" stroke="#ffe89e" stroke-width="2.2" fill="rgba(255,0,221,0.12)"/>
+      <circle cx="60" cy="60" r="14" stroke="#ff00dd" stroke-width="2.2"/>
+    </svg>
+  </div>
+
+  <!-- 3. Top-Left Decoy Relics: Ophanim Winged Eyes (Resets ritual sequence on click) -->
+  <div class="roaming-block top-4 left-4 sm:top-7 sm:left-7 flex items-center gap-3 sm:gap-4">
+    <button type="button" data-eye="0" class="ophanim-eye relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/50 backdrop-blur-md border border-fuchsia-400/50 flex items-center justify-center shadow-[0_0_24px_rgba(255,0,221,0.3)]">
+      <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 64 64" fill="none">
+        <path d="M12 32C4 22 6 12 16 14C12 20 14 26 20 28" stroke="#00fff2" stroke-width="2" stroke-linecap="round"/>
+        <path d="M52 32C60 22 58 12 48 14C52 20 50 26 44 28" stroke="#00fff2" stroke-width="2" stroke-linecap="round"/>
+        <ellipse cx="32" cy="32" rx="15" ry="9" fill="#fff7d6" stroke="#ff00dd" stroke-width="2.2"/>
+        <circle cx="32" cy="32" r="5.5" fill="#180438"/>
+        <circle cx="34" cy="30" r="1.8" fill="#00fff2"/>
+      </svg>
+    </button>
+
+    <button type="button" data-eye="1" class="ophanim-eye relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/50 backdrop-blur-md border border-cyan-300/50 flex items-center justify-center shadow-[0_0_24px_rgba(0,255,242,0.3)]">
+      <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 64 64" fill="none">
+        <circle cx="32" cy="32" r="24" stroke="#ffe89e" stroke-width="1.4" stroke-dasharray="4 4" class="spin-slow"/>
+        <ellipse cx="32" cy="32" rx="14" ry="8.5" fill="#fff7d6" stroke="#00fff2" stroke-width="2"/>
+        <circle cx="32" cy="32" r="5" fill="#ff007f"/>
+        <circle cx="30" cy="30" r="1.6" fill="#ffffff"/>
+      </svg>
+    </button>
+
+    <button type="button" data-eye="2" class="ophanim-eye relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/50 backdrop-blur-md border border-amber-300/50 flex items-center justify-center shadow-[0_0_24px_rgba(255,215,0,0.3)]">
+      <svg class="w-11 h-11 sm:w-12 sm:h-12" viewBox="0 0 64 64" fill="none">
+        <polygon points="32,8 38,26 56,32 38,38 32,56 26,38 8,32 26,26" stroke="#ff00dd" stroke-width="1.6" fill="rgba(255,0,221,0.12)" class="spin-reverse"/>
+        <ellipse cx="32" cy="32" rx="13" ry="8" fill="#fff7d6" stroke="#ffe89e" stroke-width="2"/>
+        <circle cx="32" cy="32" r="4.8" fill="#09021c"/>
+        <circle cx="33.5" cy="30.5" r="1.5" fill="#ffe89e"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- 4. Top-Right Decoy Relic: Solar Inversion Reliquary (Resets ritual sequence on press) -->
+  <div class="roaming-block top-4 right-4 sm:top-7 sm:right-7">
+    <button type="button" id="solar-relic" class="relic-node w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black/55 backdrop-blur-md border border-amber-300/60 flex items-center justify-center shadow-[0_0_32px_rgba(255,220,90,0.35)]">
+      <svg class="w-13 h-13 sm:w-16 sm:h-16" viewBox="0 0 72 72" fill="none">
+        <circle cx="36" cy="36" r="29" stroke="#ffe89e" stroke-width="1.5" stroke-dasharray="2 5" class="spin-slow"/>
+        <circle cx="36" cy="36" r="18" stroke="#00fff2" stroke-width="1.8"/>
+        <circle cx="36" cy="36" r="10" fill="#ff0099" stroke="#ffe89e" stroke-width="2"/>
+        <path d="M36 4V13M36 59V68M4 36H13M59 36H68M13.4 13.4L19.8 19.8M52.2 52.2L58.6 58.6M58.6 13.4L52.2 19.8M19.8 52.2L13.4 58.6" stroke="#ffe89e" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </button>
+  </div>
+
+  <!-- 5. Unique Ritual Glyphs (Single Moon, Single Triangle-in-Circle, Single Star) & Decoy Astrolabe Dials -->
+  <div id="ritual-controls" class="roaming-block bottom-5 sm:bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-3.5 sm:gap-4 px-2">
+    <div class="flex items-center justify-center gap-5 sm:gap-9">
+      <!-- Single Moon -->
+      <button type="button" data-sigil="moon" class="ritual-sigil relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/65 backdrop-blur-md border border-cyan-300/55 flex items-center justify-center shadow-[0_0_22px_rgba(0,255,242,0.25)]">
+        <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 48 48" fill="none">
+          <path d="M31 8C19.95 8 11 16.95 11 28C11 33.4 13.14 38.3 16.62 41.9C13.68 38.45 13 33.8 14.3 29.1C16.5 21.1 24.4 16.1 32.6 17.5C35.4 18 37.9 19.2 40 20.9C38.4 13.5 35.2 8 31 8Z" fill="#ffe89e" stroke="#00fff2" stroke-width="1.5" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <!-- Single Triangle inside a Circle -->
+      <button type="button" data-sigil="triangle-circle" class="ritual-sigil relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/65 backdrop-blur-md border border-fuchsia-400/55 flex items-center justify-center shadow-[0_0_22px_rgba(255,0,221,0.25)]">
+        <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 48 48" fill="none">
+          <circle cx="24" cy="24" r="16" stroke="#00fff2" stroke-width="1.8"/>
+          <polygon points="24,12 35,31 13,31" stroke="#ffe89e" stroke-width="1.8" fill="rgba(255,0,221,0.16)" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <!-- Single Star -->
+      <button type="button" data-sigil="star" class="ritual-sigil relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-black/65 backdrop-blur-md border border-amber-300/55 flex items-center justify-center shadow-[0_0_22px_rgba(255,232,158,0.25)]">
+        <svg class="w-8 h-8 sm:w-9 sm:h-9" viewBox="0 0 48 48" fill="none">
+          <polygon points="24,7 29.1,17.8 41,19.4 32.3,27.7 34.5,39.5 24,33.8 13.5,39.5 15.7,27.7 7,19.4 18.9,17.8" fill="rgba(255,232,158,0.2)" stroke="#ffe89e" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Decoy Astrolabe Dials -->
+    <div class="flex items-center justify-center gap-6 sm:gap-12">
+      <button type="button" data-dial="0" class="astrolabe-dial relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/55 backdrop-blur-md border border-cyan-400/50 flex items-center justify-center shadow-[0_0_25px_rgba(0,255,242,0.25)]">
+        <svg class="dial-rotor w-11 h-11 sm:w-13 sm:h-13 transition-transform duration-500 ease-out" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="27" stroke="#00fff2" stroke-width="1.4" stroke-dasharray="5 3"/>
+          <polygon points="32,8 52,44 12,44" stroke="#ff00dd" stroke-width="1.6" fill="rgba(255,0,221,0.12)"/>
+          <circle cx="32" cy="14" r="3" fill="#ffe89e"/>
+        </svg>
+      </button>
+
+      <button type="button" data-dial="1" class="astrolabe-dial relic-node w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-black/60 backdrop-blur-md border border-fuchsia-500/60 flex items-center justify-center shadow-[0_0_32px_rgba(255,0,221,0.32)]">
+        <svg class="dial-rotor w-13 h-13 sm:w-16 sm:h-16 transition-transform duration-500 ease-out" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="28" stroke="#ffe89e" stroke-width="1.5"/>
+          <rect x="17" y="17" width="30" height="30" stroke="#00fff2" stroke-width="1.5" transform="rotate(45 32 32)"/>
+          <circle cx="32" cy="32" r="9" stroke="#39ff14" stroke-width="1.6"/>
+          <circle cx="32" cy="10" r="3.2" fill="#00fff2"/>
+        </svg>
+      </button>
+
+      <button type="button" data-dial="2" class="astrolabe-dial relic-node w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-black/55 backdrop-blur-md border border-lime-400/50 flex items-center justify-center shadow-[0_0_25px_rgba(57,255,20,0.25)]">
+        <svg class="dial-rotor w-11 h-11 sm:w-13 sm:h-13 transition-transform duration-500 ease-out" viewBox="0 0 64 64" fill="none">
+          <circle cx="32" cy="32" r="27" stroke="#39ff14" stroke-width="1.4" stroke-dasharray="3 4"/>
+          <path d="M32 10C42 10 50 18 50 28C50 38 42 46 32 46C38 40 40 34 40 28C40 22 38 16 32 10Z" stroke="#ffe89e" stroke-width="1.6" fill="rgba(255,232,158,0.16)"/>
+          <circle cx="32" cy="14" r="3" fill="#ff00dd"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Vertex Shader -->
+  <script id="vs-weirdcore" type="x-shader/x-vertex">
+    attribute vec2 a_position;
+    varying vec2 v_uv;
+    void main() {
+      v_uv = a_position * 0.5 + 0.5;
+      gl_Position = vec4(a_position, 0.0, 1.0);
+    }
+  </script>
+
+  <!-- Fragment Shader: Ultra-Saturated Weirdcore / Seraphic Ophanim Field -->
+  <script id="fs-weirdcore" type="x-shader/x-fragment">
+    precision highp float;
+
+    varying vec2 v_uv;
+    uniform vec2 u_resolution;
+    uniform float u_time;
+    uniform vec2 u_mouse;
+    uniform float u_paletteShift;
+    uniform float u_dialSum;
+    uniform float u_audioEnergy;
+    uniform float u_pulseFlash;
+
+    vec3 palette(float t, float shift) {
+      // Crisp cyber-nerd & raw weirdcore hyper-saturated bands (cyan, acid lime, magenta, electric cobalt, amber)
+      vec3 a = vec3(0.50, 0.42, 0.68);
+      vec3 b = vec3(0.52, 0.56, 0.48);
+      vec3 c = vec3(1.50, 1.35, 1.65);
+      vec3 d = vec3(0.02, 0.48, 0.85) + shift;
+      return a + b * cos(6.2831853 * (c * t + d));
+    }
+
+    float hash21(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 19.19);
+      return fract(p.x * p.y);
+    }
+
+    float noise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      // Sharper linear/stepped nerd interpolation for raw digital feel
+      vec2 u = mix(f, f * f * (3.0 - 2.0 * f), 0.35);
+      return mix(
+        mix(hash21(i + vec2(0.0, 0.0)), hash21(i + vec2(1.0, 0.0)), u.x),
+        mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+
+    void main() {
+      vec2 uv = v_uv;
+      vec2 aspect = vec2(u_resolution.x / max(u_resolution.y, 1.0), 1.0);
+      vec2 p = (uv - 0.5) * aspect;
+      vec2 m = (u_mouse - 0.5) * aspect;
+
+      float t = u_time * 0.52 + u_dialSum * 0.015;
+
+      vec2 q = p;
+      float rDist = length(p - m * 0.45);
+      float swirl = 1.45 * exp(-rDist * 2.0) + 0.32 * sin(rDist * 9.0 - t * 2.2);
+      float cs = cos(swirl);
+      float sn = sin(swirl);
+      q = mat2(cs, -sn, sn, cs) * q;
+
+      // Quantized nerd coordinate grid + wireframe lattice lines
+      vec2 cell = q * 12.0 + vec2(t * 0.6, -t * 0.45);
+      vec2 cellId = floor(cell);
+      vec2 cellUv = fract(cell) - 0.5;
+      float cellRnd = hash21(cellId);
+
+      float n1 = noise(q * 3.6 + vec2(t * 0.45, -t * 0.35));
+      float n2 = noise(q * 8.5 - vec2(n1 * 1.4, t * 0.55));
+      float warp = n1 * 0.62 + n2 * 0.38;
+
+      float angle = atan(q.y, q.x);
+      float radius = length(q);
+      float ophanimRings = step(0.82, sin(radius * 26.0 - t * 3.6 + warp * 4.5));
+      float seraphRays = pow(0.5 + 0.5 * cos(angle * 16.0 + warp * 5.0 - t * 2.0), 8.0);
+
+      // Crisp nerd wireframe grid & pixel-block accents
+      vec2 gridCoord = abs(fract((q + warp * 0.25) * 6.0 + t * 0.2) - 0.5);
+      float wireLine = 1.0 - smoothstep(0.02, 0.055, min(gridCoord.x, gridCoord.y));
+      float nerdBlock = step(0.76, cellRnd) * (1.0 - smoothstep(0.32, 0.42, max(abs(cellUv.x), abs(cellUv.y))));
+
+      float field = warp * 1.25 + seraphRays * 0.7 + ophanimRings * 0.4 + cellRnd * 0.28;
+      vec3 col = palette(field + radius * 0.4, u_paletteShift);
+
+      // Inject crisp geometric nerd lines & cyan/lime highlights
+      col = mix(col, vec3(0.05, 0.98, 0.92), wireLine * 0.38);
+      col = mix(col, vec3(0.62, 1.0, 0.12), nerdBlock * 0.52);
+
+      float ca = 0.014 + 0.015 * u_audioEnergy + 0.02 * u_pulseFlash;
+      col.r *= 1.0 + ca * 14.0 * sin(uv.y * 44.0 + t * 5.0);
+      col.b *= 1.0 + ca * 14.0 * cos(uv.x * 44.0 - t * 4.0);
+
+      col = pow(max(col, vec3(0.0)), vec3(0.76));
+      float lum = dot(col, vec3(0.299, 0.587, 0.114));
+      col = mix(vec3(lum), col, 2.15 + 0.4 * u_audioEnergy);
+
+      // Raw CRT scanlines + dithered nerd grain
+      float scan = 0.88 + 0.12 * sin(gl_FragCoord.y * 2.0 + u_time * 9.0);
+      float grain = (hash21(gl_FragCoord.xy + fract(u_time)) - 0.5) * 0.085;
+      col = col * scan + grain;
+
+      float vig = smoothstep(1.35, 0.25, length(p));
+      col *= mix(0.45, 1.06, vig);
+      col += vec3(0.95, 0.85, 1.0) * u_pulseFlash * 0.35;
+
+      gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  </script>
+
+  <script>
+    (function () {
+      const RITUAL_SEQUENCE = ['moon', 'triangle-circle', 'star'];
+      const PAYLOAD_URL = 'https://www.mediafire.com/view/nina5un9jo9mn7q/qr_code.png/file';
+
+      const state = {
+        mouse: { x: 0.5, y: 0.5, tx: 0.5, ty: 0.5 },
+        paletteShift: 0,
+        dialAngles: [0, 0, 0],
+        sequenceStep: 0,
+        qrSpawned: false,
+        ignoreNextWindowReset: false,
+        audioStarted: false,
+        audioEnergy: 0,
+        pulseFlash: 0
+      };
+
+      const altarEl = document.getElementById('monolith-altar');
+      const ritualControlsEl = document.getElementById('ritual-controls');
+      const sigilButtons = Array.from(document.querySelectorAll('.ritual-sigil'));
+
+      function triggerBabalazizDownload() {
+        try {
+          const blob = new Blob([PAYLOAD_URL + '\n'], { type: 'text/plain;charset=utf-8' });
+          const url = URL.createObjectURL(blob);
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = 'babalaziz.txt';
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+        } catch (err) {
+          // Ignore download restrictions if blocked by sandbox
+        }
+      }
+
+      function setQRSpawned(spawned) {
+        const justSpawned = spawned && !state.qrSpawned;
+        state.qrSpawned = spawned;
+        altarEl.classList.toggle('spawned', spawned);
+        if (shapesLayer) {
+          shapesLayer.classList.toggle('behind-qr', spawned);
+        }
+        if (justSpawned) {
+          triggerBabalazizDownload();
+        }
+      }
+
+      function resetRitualSequence(triggerGlitch = true) {
+        const hadProgress = state.sequenceStep > 0 || state.qrSpawned;
+        state.sequenceStep = 0;
+        setQRSpawned(false);
+
+        if (triggerGlitch && hadProgress) {
+          state.pulseFlash = 0.9;
+          audio.playRelicTone(123.47, -28);
+          if (ritualControlsEl) {
+            ritualControlsEl.classList.remove('sequence-reset-shake');
+            void ritualControlsEl.offsetWidth;
+            ritualControlsEl.classList.add('sequence-reset-shake');
+          }
+        }
+      }
+
+      function submitRitualSigil(sigilName) {
+        try {
+          audio.init();
+        } catch (err) {
+          // Continue ritual state even if Web Audio is blocked
+        }
+
+        const expected = RITUAL_SEQUENCE[state.sequenceStep];
+
+        if (sigilName === expected) {
+          state.sequenceStep += 1;
+          const stepFreqs = [392.0, 523.25, 783.99];
+          audio.playRelicTone(stepFreqs[state.sequenceStep - 1], 0);
+          state.pulseFlash = 0.55;
+
+          if (state.sequenceStep === RITUAL_SEQUENCE.length) {
+            setQRSpawned(true);
+            state.pulseFlash = 1.0;
+            audio.playRelicTone(1046.5, 6);
+          }
+        } else {
+          resetRitualSequence(true);
+        }
+      }
+
+      sigilButtons.forEach((btn) => {
+        const handleSigilPress = (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          state.ignoreNextWindowReset = true;
+          submitRitualSigil(btn.dataset.sigil);
+          setTimeout(() => {
+            state.ignoreNextWindowReset = false;
+          }, 80);
+        };
+        btn.addEventListener('pointerdown', handleSigilPress);
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+        });
+      });
+
+      window.addEventListener('pointerdown', (e) => {
+        if (state.ignoreNextWindowReset) return;
+        if (e.target && e.target.closest && (e.target.closest('.ritual-sigil') || e.target.closest('.weird-shape'))) return;
+        resetRitualSequence(true);
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.repeat) return;
+        const k = e.key.toLowerCase();
+        if (k === '1' || k === 'm' || k === 'l') {
+          submitRitualSigil('moon');
+        } else if (k === '2' || k === 't' || k === 'c') {
+          submitRitualSigil('triangle-circle');
+        } else if (k === '3' || k === 's' || k === 'e') {
+          submitRitualSigil('star');
+        } else {
+          resetRitualSequence(true);
+        }
+      });
+
+      // Procedural Seraphic WebAudio Synthesizer
+      const audio = {
+        ctx: null,
+        master: null,
+        analyser: null,
+        freqData: null,
+
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume();
+            }
+            return;
+          }
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+
+          this.ctx = new AudioCtx();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.24;
+
+          this.analyser = this.ctx.createAnalyser();
+          this.analyser.fftSize = 128;
+          this.freqData = new Uint8Array(this.analyser.frequencyBinCount);
+
+          this.master.connect(this.analyser);
+          this.analyser.connect(this.ctx.destination);
+
+          const droneFreqs = [110.0, 164.81, 220.0, 277.18];
+          droneFreqs.forEach((f, idx) => {
+            const osc = this.ctx.createOscillator();
+            const g = this.ctx.createGain();
+            const lfo = this.ctx.createOscillator();
+            const lfoGain = this.ctx.createGain();
+
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.value = f;
+
+            lfo.frequency.value = 0.07 + idx * 0.03;
+            lfoGain.gain.value = 1.6;
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc.frequency);
+
+            g.gain.value = 0.045 / (idx * 0.35 + 1.0);
+            osc.connect(g);
+            g.connect(this.master);
+
+            osc.start();
+            lfo.start();
+          });
+
+          state.audioStarted = true;
+        },
+
+        playRelicTone(baseFreq, detuneCents = 0) {
+          this.init();
+          if (!this.ctx) return;
+
+          const now = this.ctx.currentTime;
+          [1, 1.5, 2].forEach((mult, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = i === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(baseFreq * mult, now);
+            osc.detune.setValueAtTime(detuneCents + i * 4, now);
+
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(0.09 / (i + 1), now + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.85);
+
+            osc.connect(gain);
+            gain.connect(this.master);
+
+            osc.start(now);
+            osc.stop(now + 0.9);
+          });
+        },
+
+        sampleEnergy() {
+          if (!this.analyser || !this.freqData) {
+            state.audioEnergy *= 0.92;
+            return;
+          }
+          this.analyser.getByteFrequencyData(this.freqData);
+          let sum = 0;
+          for (let i = 0; i < this.freqData.length; i++) {
+            sum += this.freqData[i];
+          }
+          const avg = sum / (this.freqData.length * 255);
+          state.audioEnergy = state.audioEnergy * 0.82 + avg * 0.18;
+        }
+      };
+
+      // WebGL Setup
+      const shaderCanvas = document.getElementById('shader-canvas');
+      const gl = shaderCanvas.getContext('webgl', { antialias: false, alpha: false });
+
+      let program = null;
+      let uniforms = {};
+
+      function createShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          gl.deleteShader(shader);
+          return null;
+        }
+        return shader;
+      }
+
+      if (gl) {
+        const vs = createShader(gl.VERTEX_SHADER, document.getElementById('vs-weirdcore').textContent);
+        const fs = createShader(gl.FRAGMENT_SHADER, document.getElementById('fs-weirdcore').textContent);
+
+        if (vs && fs) {
+          program = gl.createProgram();
+          gl.attachShader(program, vs);
+          gl.attachShader(program, fs);
+          gl.linkProgram(program);
+
+          if (gl.getProgramParameter(program, gl.LINK_STATUS)) {
+            gl.useProgram(program);
+            const buf = gl.createBuffer();
+            gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+            gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, -1, 1, 1, -1, 1, 1]), gl.STATIC_DRAW);
+
+            const posLoc = gl.getAttribLocation(program, 'a_position');
+            gl.enableVertexAttribArray(posLoc);
+            gl.vertexAttribPointer(posLoc, 2, gl.FLOAT, false, 0, 0);
+
+            uniforms = {
+              u_resolution: gl.getUniformLocation(program, 'u_resolution'),
+              u_time: gl.getUniformLocation(program, 'u_time'),
+              u_mouse: gl.getUniformLocation(program, 'u_mouse'),
+              u_paletteShift: gl.getUniformLocation(program, 'u_paletteShift'),
+              u_dialSum: gl.getUniformLocation(program, 'u_dialSum'),
+              u_audioEnergy: gl.getUniformLocation(program, 'u_audioEnergy'),
+              u_pulseFlash: gl.getUniformLocation(program, 'u_pulseFlash')
+            };
+          }
+        }
+      }
+
+      function updatePointerTarget(clientX, clientY) {
+        if (window.innerWidth > 0 && window.innerHeight > 0) {
+          state.mouse.tx = Math.max(0, Math.min(1, clientX / window.innerWidth));
+          state.mouse.ty = Math.max(0, Math.min(1, 1 - clientY / window.innerHeight));
+        }
+      }
+
+      window.addEventListener('pointermove', (e) => {
+        updatePointerTarget(e.clientX, e.clientY);
+      }, { passive: true });
+
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches.length > 0) {
+          updatePointerTarget(e.touches[0].clientX, e.touches[0].clientY);
+        }
+      }, { passive: true });
+
+      // Red Herring 1: Top-left Ophanim Winged Eyes
+      const eyeNotes = [440.0, 554.37, 659.25];
+      document.querySelectorAll('.ophanim-eye').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          resetRitualSequence(true);
+          const idx = Number(btn.dataset.eye);
+          state.paletteShift += 0.37;
+          state.pulseFlash = 0.85;
+          audio.playRelicTone(eyeNotes[idx], (Math.random() - 0.5) * 18);
+        });
+      });
+
+      // Red Herring 2: Top-right Solar Inversion Reliquary
+      const solarBtn = document.getElementById('solar-relic');
+      const activateSolar = () => {
+        resetRitualSequence(true);
+        document.body.classList.add('solar-invert');
+        state.pulseFlash = 1.0;
+        audio.playRelicTone(277.18, -12);
+      };
+      const deactivateSolar = () => {
+        document.body.classList.remove('solar-invert');
+      };
+      solarBtn.addEventListener('pointerdown', activateSolar);
+      window.addEventListener('pointerup', deactivateSolar);
+      solarBtn.addEventListener('pointerleave', deactivateSolar);
+
+      // Red Herring 3: Bottom 3 Rotating Astrolabe Dials
+      const dialNotes = [220.0, 329.63, 493.88];
+      document.querySelectorAll('.astrolabe-dial').forEach((dial) => {
+        dial.addEventListener('click', () => {
+          resetRitualSequence(true);
+          const idx = Number(dial.dataset.dial);
+          state.dialAngles[idx] = (state.dialAngles[idx] + 60) % 360;
+          const rotor = dial.querySelector('.dial-rotor');
+          if (rotor) {
+            rotor.style.transform = `rotate(${state.dialAngles[idx]}deg)`;
+          }
+          state.paletteShift += 0.19;
+          state.pulseFlash = 0.65;
+          audio.playRelicTone(dialNotes[idx], idx * 7 - 7);
+        });
+      });
+
+      // Kinetic Moving Weirdcore / Nerd Clickable Shapes
+      const shapesLayer = document.getElementById('kinetic-shapes-layer');
+      const SHAPE_KINDS = [
+        'wire-cube',
+        'pixel-cross',
+        'hex-circuit',
+        'diamond-split',
+        'barcode-ring',
+        'matrix-brackets',
+        'grid-lattice',
+        'chevron-pulse'
+      ];
+
+      function buildShapeSVG(kind, idx) {
+        const colors = ['#00fff2', '#ff00dd', '#b8ff2c', '#ffe89e', '#59a6ff'];
+        const c1 = colors[idx % colors.length];
+        const c2 = colors[(idx + 2) % colors.length];
+        const dur = (5.5 + (idx % 7) * 1.4).toFixed(1) + 's';
+
+        switch (kind) {
+          case 'wire-cube':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-cw" style="--spin-dur:${dur}" fill="none">
+              <rect x="12" y="12" width="28" height="28" stroke="${c1}" stroke-width="2.2"/>
+              <rect x="24" y="24" width="28" height="28" stroke="${c2}" stroke-width="2.2"/>
+              <line x1="12" y1="12" x2="24" y2="24" stroke="${c1}" stroke-width="1.6"/>
+              <line x1="40" y1="12" x2="52" y2="24" stroke="${c1}" stroke-width="1.6"/>
+              <line x1="12" y1="40" x2="24" y2="52" stroke="${c2}" stroke-width="1.6"/>
+              <line x1="40" y1="40" x2="52" y2="52" stroke="${c2}" stroke-width="1.6"/>
+            </svg>`;
+          case 'pixel-cross':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-ccw" style="--spin-dur:${dur}" fill="none">
+              <path d="M26 8H38V26H56V38H38V56H26V38H8V26H26V8Z" fill="rgba(6,10,28,0.72)" stroke="${c1}" stroke-width="2.2"/>
+              <rect x="28" y="28" width="8" height="8" fill="${c2}"/>
+            </svg>`;
+          case 'hex-circuit':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-ccw" style="--spin-dur:${dur}" fill="none">
+              <polygon points="32,6 55,19 55,45 32,58 9,45 9,19" stroke="${c1}" stroke-width="2.2" fill="rgba(4,12,26,0.68)"/>
+              <circle cx="32" cy="32" r="6" fill="${c2}"/>
+              <path d="M32 6V26M55 45L37 35M9 45L27 35" stroke="${c2}" stroke-width="1.6"/>
+            </svg>`;
+          case 'diamond-split':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-cw" style="--spin-dur:${dur}" fill="none">
+              <polygon points="32,6 58,32 32,58 6,32" stroke="${c1}" stroke-width="2.2" fill="rgba(14,4,34,0.65)"/>
+              <polygon points="32,18 46,32 32,46 18,32" stroke="${c2}" stroke-width="1.8"/>
+              <line x1="6" y1="32" x2="58" y2="32" stroke="${c2}" stroke-width="1.5"/>
+            </svg>`;
+          case 'barcode-ring':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-ccw" style="--spin-dur:${dur}" fill="none">
+              <rect x="14" y="14" width="36" height="36" stroke="${c1}" stroke-width="2" stroke-dasharray="6 3 2 3"/>
+              <rect x="19" y="22" width="26" height="20" rx="2" fill="rgba(5,8,24,0.8)" stroke="${c2}" stroke-width="1.6"/>
+              <line x1="23" y1="25" x2="23" y2="39" stroke="${c1}" stroke-width="2"/>
+              <line x1="28" y1="25" x2="28" y2="39" stroke="${c2}" stroke-width="1.3"/>
+              <line x1="32" y1="25" x2="32" y2="39" stroke="${c1}" stroke-width="2.4"/>
+              <line x1="37" y1="25" x2="37" y2="39" stroke="${c2}" stroke-width="1.4"/>
+              <line x1="42" y1="25" x2="42" y2="39" stroke="${c1}" stroke-width="2"/>
+            </svg>`;
+          case 'grid-lattice':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-cw" style="--spin-dur:${dur}" fill="none">
+              <rect x="10" y="10" width="44" height="44" fill="rgba(5,10,28,0.65)" stroke="${c1}" stroke-width="2"/>
+              <line x1="24" y1="10" x2="24" y2="54" stroke="${c2}" stroke-width="1.5"/>
+              <line x1="40" y1="10" x2="40" y2="54" stroke="${c2}" stroke-width="1.5"/>
+              <line x1="10" y1="24" x2="54" y2="24" stroke="${c2}" stroke-width="1.5"/>
+              <line x1="10" y1="40" x2="54" y2="40" stroke="${c2}" stroke-width="1.5"/>
+            </svg>`;
+          case 'chevron-pulse':
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-ccw" style="--spin-dur:${dur}" fill="none">
+              <polyline points="14,22 32,38 50,22" stroke="${c1}" stroke-width="2.4" stroke-linecap="square"/>
+              <polyline points="14,34 32,50 50,34" stroke="${c2}" stroke-width="2.4" stroke-linecap="square"/>
+              <rect x="27" y="10" width="10" height="6" fill="${c1}"/>
+            </svg>`;
+          default:
+            return `<svg viewBox="0 0 64 64" class="w-full h-full nerd-spin-ccw" style="--spin-dur:${dur}" fill="none">
+              <path d="M22 12H12V52H22" stroke="${c1}" stroke-width="2.4" stroke-linecap="square"/>
+              <path d="M42 12H52V52H42" stroke="${c2}" stroke-width="2.4" stroke-linecap="square"/>
+              <rect x="24" y="24" width="16" height="16" stroke="${c1}" stroke-width="1.8" fill="rgba(0,255,242,0.1)"/>
+            </svg>`;
+        }
+      }
+
+      const kineticShapes = [];
+      const roamingBlocks = [];
+      const SHAPE_COUNT = 24;
+
+      function initRoamingBlocks() {
+        roamingBlocks.length = 0;
+
+        // Detach each button/group so every element moves independently across the screen
+        const groupEl = document.getElementById('ritual-controls');
+        if (groupEl && groupEl.parentNode) {
+          const children = Array.from(groupEl.querySelectorAll('button'));
+          children.forEach((btn) => {
+            btn.classList.add('roaming-block');
+            document.body.appendChild(btn);
+          });
+          groupEl.remove();
+        }
+
+        const els = Array.from(document.querySelectorAll('.roaming-block'));
+        const vw = Math.max(window.innerWidth, 320);
+        const vh = Math.max(window.innerHeight, 320);
+
+        els.forEach((el, idx) => {
+          el.classList.remove('top-4', 'left-4', 'sm:top-7', 'sm:left-7', 'top-4', 'right-4', 'sm:top-7', 'sm:right-7', 'bottom-5', 'sm:bottom-8', 'left-1/2', '-translate-x-1/2');
+          el.style.top = '0px';
+          el.style.left = '0px';
+          el.style.right = 'auto';
+          el.style.bottom = 'auto';
+
+          const rect = el.getBoundingClientRect();
+          const bw = Math.max(52, rect.width || 64);
+          const bh = Math.max(52, rect.height || 64);
+
+          // Spread every node into distinct regions & directions so nothing stays clumped together
+          const goldenAngle = idx * 2.39996323 + 0.4;
+          const rx = 0.12 + ((idx * 37) % 73) / 100;
+          const ry = 0.12 + ((idx * 53) % 73) / 100;
+          const x = Math.max(12, Math.min(vw - bw - 12, rx * (vw - bw)));
+          const y = Math.max(12, Math.min(vh - bh - 12, ry * (vh - bh)));
+
+          const speed = 44 + (idx % 6) * 13;
+          const vx = Math.cos(goldenAngle) * speed;
+          const vy = Math.sin(goldenAngle) * speed;
+
+          roamingBlocks.push({
+            el,
+            x,
+            y,
+            vx,
+            vy,
+            w: bw,
+            h: bh,
+            phase: idx * 1.9 + 0.3
+          });
+        });
+      }
+
+      function initKineticShapes() {
+        shapesLayer.innerHTML = '';
+        kineticShapes.length = 0;
+
+        const vw = Math.max(window.innerWidth, 320);
+        const vh = Math.max(window.innerHeight, 320);
+
+        for (let i = 0; i < SHAPE_COUNT; i++) {
+          const kind = SHAPE_KINDS[i % SHAPE_KINDS.length];
+          const size = 44 + (i % 4) * 12;
+          const el = document.createElement('button');
+          el.type = 'button';
+          el.className = 'weird-shape';
+          el.style.width = `${size}px`;
+          el.style.height = `${size}px`;
+          el.innerHTML = buildShapeSVG(kind, i);
+
+          const angle = (i / SHAPE_COUNT) * Math.PI * 2 + 0.35;
+          const distFactor = 0.24 + (i % 3) * 0.11;
+          const x = vw * 0.5 + Math.cos(angle) * vw * distFactor - size * 0.5;
+          const y = vh * 0.5 + Math.sin(angle) * vh * distFactor - size * 0.5;
+
+          const speed = 38 + (i % 5) * 14;
+          const dir = angle + (i % 2 === 0 ? 1.15 : -1.15);
+          const vx = Math.cos(dir) * speed;
+          const vy = Math.sin(dir) * speed;
+
+          const item = {
+            el,
+            x,
+            y,
+            vx,
+            vy,
+            size,
+            phase: i * 0.9,
+            freqNotes: [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25]
+          };
+
+          el.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            state.ignoreNextWindowReset = true;
+            resetRitualSequence(true);
+
+            // Kick shape motion & trigger weirdcore audio/shader burst
+            const kickAngle = Math.random() * Math.PI * 2;
+            item.vx += Math.cos(kickAngle) * 140;
+            item.vy += Math.sin(kickAngle) * 140;
+            state.paletteShift += 0.23;
+            state.pulseFlash = 0.85;
+            el.classList.remove('shape-ping');
+            void el.offsetWidth;
+            el.classList.add('shape-ping');
+
+            const note = item.freqNotes[i % item.freqNotes.length];
+            try {
+              audio.playRelicTone(note, (i % 5 - 2) * 9);
+            } catch (err) {
+              // Ignore audio errors
+            }
+
+            setTimeout(() => {
+              state.ignoreNextWindowReset = false;
+            }, 80);
+          });
+
+          shapesLayer.appendChild(el);
+          kineticShapes.push(item);
+        }
+      }
+
+      let lastShapeTime = performance.now();
+
+      function updateKineticShapes(now, elapsed) {
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastShapeTime) * 0.001));
+        lastShapeTime = now;
+        const vw = Math.max(window.innerWidth, 320);
+        const vh = Math.max(window.innerHeight, 320);
+
+        // Move every clickable block/relic & cipher token independently across the screen
+        for (let i = 0; i < roamingBlocks.length; i++) {
+          const b = roamingBlocks[i];
+          const driftX = Math.cos(elapsed * 1.35 + b.phase) * 34;
+          const driftY = Math.sin(elapsed * 1.65 + b.phase * 1.3) * 34;
+
+          b.x += (b.vx + driftX) * dt;
+          b.y += (b.vy + driftY) * dt;
+
+          const maxSpd = 95;
+          const spd = Math.hypot(b.vx, b.vy);
+          if (spd > maxSpd) {
+            b.vx *= 0.94;
+            b.vy *= 0.94;
+          }
+
+          if (b.x < 8) {
+            b.x = 8;
+            b.vx = Math.abs(b.vx) || 46;
+          } else if (b.x + b.w > vw - 8) {
+            b.x = vw - 8 - b.w;
+            b.vx = -(Math.abs(b.vx) || 46);
+          }
+
+          if (b.y < 8) {
+            b.y = 8;
+            b.vy = Math.abs(b.vy) || 42;
+          } else if (b.y + b.h > vh - 8) {
+            b.y = vh - 8 - b.h;
+            b.vy = -(Math.abs(b.vy) || 42);
+          }
+
+          b.el.style.transform = `translate3d(${b.x.toFixed(1)}px, ${b.y.toFixed(1)}px, 0)`;
+        }
+
+        for (let i = 0; i < kineticShapes.length; i++) {
+          const s = kineticShapes[i];
+
+          // Subtle weirdcore Lissajous drift + velocity damping
+          const driftX = Math.cos(elapsed * 1.15 + s.phase) * 26;
+          const driftY = Math.sin(elapsed * 1.45 + s.phase * 1.3) * 26;
+
+          s.x += (s.vx + driftX) * dt;
+          s.y += (s.vy + driftY) * dt;
+
+          // Gently relax excess velocity back toward cruising speed
+          const maxSpeed = 85;
+          const speedMag = Math.hypot(s.vx, s.vy);
+          if (speedMag > maxSpeed) {
+            s.vx *= 0.94;
+            s.vy *= 0.94;
+          }
+
+          // Bounce cleanly inside viewport edges
+          if (s.x < 8) {
+            s.x = 8;
+            s.vx = Math.abs(s.vx) || 42;
+          } else if (s.x + s.size > vw - 8) {
+            s.x = vw - 8 - s.size;
+            s.vx = -(Math.abs(s.vx) || 42);
+          }
+
+          if (s.y < 8) {
+            s.y = 8;
+            s.vy = Math.abs(s.vy) || 42;
+          } else if (s.y + s.size > vh - 8) {
+            s.y = vh - 8 - s.size;
+            s.vy = -(Math.abs(s.vy) || 42);
+          }
+
+          const bobScale = 1.0 + Math.sin(elapsed * 2.6 + s.phase) * 0.08;
+          s.el.style.transform = `translate3d(${s.x.toFixed(1)}px, ${s.y.toFixed(1)}px, 0) scale(${bobScale.toFixed(3)})`;
+        }
+      }
+
+      function resizeAll() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const w = Math.max(1, Math.floor(window.innerWidth * dpr));
+        const h = Math.max(1, Math.floor(window.innerHeight * dpr));
+        shaderCanvas.width = w;
+        shaderCanvas.height = h;
+        if (gl) {
+          gl.viewport(0, 0, w, h);
+        }
+      }
+
+      window.addEventListener('resize', resizeAll);
+
+      const startTime = performance.now();
+
+      function loop(now) {
+        const elapsed = (now - startTime) * 0.001;
+
+        state.mouse.x += (state.mouse.tx - state.mouse.x) * 0.12;
+        state.mouse.y += (state.mouse.ty - state.mouse.y) * 0.12;
+        state.pulseFlash *= 0.91;
+
+        audio.sampleEnergy();
+        updateKineticShapes(now, elapsed);
+
+        if (gl && program) {
+          gl.useProgram(program);
+          gl.uniform2f(uniforms.u_resolution, shaderCanvas.width, shaderCanvas.height);
+          gl.uniform1f(uniforms.u_time, elapsed);
+          gl.uniform2f(uniforms.u_mouse, state.mouse.x, state.mouse.y);
+          gl.uniform1f(uniforms.u_paletteShift, state.paletteShift);
+          gl.uniform1f(uniforms.u_dialSum, state.dialAngles[0] + state.dialAngles[1] + state.dialAngles[2]);
+          gl.uniform1f(uniforms.u_audioEnergy, state.audioEnergy);
+          gl.uniform1f(uniforms.u_pulseFlash, state.pulseFlash);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+        }
+
+        requestAnimationFrame(loop);
+      }
+
+      window.onload = () => {
+        resizeAll();
+        initRoamingBlocks();
+        initKineticShapes();
+        setQRSpawned(false);
+        requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
